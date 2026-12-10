@@ -1,5 +1,5 @@
 // ✅ controllers/uploadController.js
-const AWS = require("aws-sdk");
+const { S3Client, PutObjectCommand, DeleteObjectCommand } = require("@aws-sdk/client-s3");
 const { PrismaClient } = require("@prisma/client");
 const prisma = new PrismaClient();
 
@@ -21,14 +21,16 @@ const uploadImageToS3 = async (buffer, key, contentType = "image/webp") => {
 
 exports.uploadImageToS3 = uploadImageToS3;
 
-AWS.config.update({
-  accessKeyId,
-  secretAccessKey,
+const s3Client = new S3Client({
   region,
-  signatureVersion: 'v4',
+  credentials: accessKeyId && secretAccessKey ? { accessKeyId, secretAccessKey } : undefined,
 });
 
-const s3 = new AWS.S3();
+// Adaptateur conservant l'ancienne syntaxe aws-sdk v2 : s3.putObject(params).promise()
+const s3 = {
+  putObject: (params) => ({ promise: () => s3Client.send(new PutObjectCommand(params)) }),
+  deleteObject: (params) => ({ promise: () => s3Client.send(new DeleteObjectCommand(params)) }),
+};
 
 exports.updateAvatar = async (req, res) => {
   const { oldUrl, userId, name } = req.body;
